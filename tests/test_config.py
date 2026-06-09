@@ -21,14 +21,25 @@ def test_root_config_composes_with_expected_protocol():
     cfg = compose_config()
 
     assert cfg.dataset.name == "radioml2016"
+    assert cfg.dataset.iq_layout == "NLC"
+    assert cfg.dataset.train_x == "C:/code/iq_osr/dataset/rml2016/radio11CTrainX.npy"
+    assert cfg.dataset.train_y == "C:/code/iq_osr/dataset/rml2016/radio11CTrainSnrY.npy"
+    assert cfg.dataset.test_x == "C:/code/iq_osr/dataset/rml2016/radio11CTestX.npy"
+    assert cfg.dataset.test_y == "C:/code/iq_osr/dataset/rml2016/radio11CTestSnrY.npy"
     assert cfg.dataset.label_mapping == {
-        "BPSK": 0,
+        "WBFM": 0,
         "QPSK": 1,
-        "8PSK": 2,
-        "PAM4": 3,
-        "QAM16": 4,
-        "QAM64": 5,
+        "QAM64": 2,
+        "QAM16": 3,
+        "PAM4": 4,
+        "GFSK": 5,
+        "CPFSK": 6,
+        "BPSK": 7,
+        "8PSK": 8,
+        "AM-SSB": 9,
+        "AM-DSB": 10,
     }
+    assert list(cfg.dataset.snr_levels) == list(range(-20, 20, 2))
     assert cfg.scenario.name == "class_incremental"
     assert [task.name for task in cfg.scenario.tasks] == [
         "task_1",

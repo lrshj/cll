@@ -1,16 +1,24 @@
 name: radioml2016
-train_x: data/train_x.npy
-train_y: data/train_y.npy
-test_x: data/test_x.npy
-test_y: data/test_y.npy
+train_x: C:/code/iq_osr/dataset/rml2016/radio11CTrainX.npy
+train_y: C:/code/iq_osr/dataset/rml2016/radio11CTrainSnrY.npy
+test_x: C:/code/iq_osr/dataset/rml2016/radio11CTestX.npy
+test_y: C:/code/iq_osr/dataset/rml2016/radio11CTestSnrY.npy
+iq_layout: NLC
 label_column: 0
 snr_column: 1
 val_ratio: 0.1
 split_seed: 42
 label_mapping:
-  BPSK: 0
+  WBFM: 0
   QPSK: 1
-  8PSK: 2
-  PAM4: 3
-  QAM16: 4
-  QAM64: 5
+  QAM64: 2
+  QAM16: 3
+  PAM4: 4
+  GFSK: 5
+  CPFSK: 6
+  BPSK: 7
+  8PSK: 8
+  AM-SSB: 9
+  AM-DSB: 10
+snr_levels:
+  [-20, -18, -16, -14, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18]

@@ -38,6 +38,43 @@ def test_load_signal_arrays_returns_structured_arrays_with_normalized_dtypes(tmp
     np.testing.assert_array_equal(arrays.sample_ids, np.arange(4))
 
 
+def test_load_signal_arrays_converts_nlc_to_internal_ncl_layout(tmp_path):
+    iq = np.arange(3 * 8 * 2, dtype=np.float32).reshape(3, 8, 2)
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        iq,
+        np.array([[0, -2], [1, 0], [0, 2]]),
+    )
+
+    arrays = load_signal_arrays(iq_path, metadata_path, iq_layout="NLC")
+
+    assert arrays.iq.shape == (3, 2, 8)
+    np.testing.assert_array_equal(arrays.iq, np.transpose(iq, (0, 2, 1)))
+
+
+@pytest.mark.parametrize("invalid_layout", ["", "ncl", "NHWC", None])
+def test_load_signal_arrays_rejects_unknown_iq_layout(tmp_path, invalid_layout):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((2, 2, 8)),
+        np.array([[0, -2], [1, 0]]),
+    )
+
+    with pytest.raises(ValueError, match="iq_layout"):
+        load_signal_arrays(iq_path, metadata_path, iq_layout=invalid_layout)
+
+
+def test_load_signal_arrays_rejects_nlc_without_two_channels(tmp_path):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((2, 8, 3)),
+        np.array([[0, -2], [1, 0]]),
+    )
+
+    with pytest.raises(ValueError, match=r"\(N, L, 2\)"):
+        load_signal_arrays(iq_path, metadata_path, iq_layout="NLC")
+
+
 def test_load_signal_arrays_applies_sample_id_offset(tmp_path):
     iq_path, metadata_path = save_arrays(
         tmp_path,

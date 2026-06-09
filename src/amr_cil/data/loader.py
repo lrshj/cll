@@ -15,20 +15,35 @@ def load_signal_arrays(
     label_column: int = 0,
     snr_column: int = 1,
     sample_id_offset: int = 0,
+    iq_layout: str = "NCL",
 ) -> SignalArrays:
     """Load and validate I/Q samples with their label and SNR metadata."""
 
     iq = np.load(Path(iq_path), allow_pickle=False)
     metadata = np.load(Path(metadata_path), allow_pickle=False)
 
-    if iq.ndim != 3 or iq.shape[1] != 2:
+    if iq_layout not in {"NCL", "NLC"}:
         raise DataValidationError(
-            f"IQ array must have shape (N, 2, L), received {iq.shape}."
+            f"iq_layout must be 'NCL' or 'NLC', received {iq_layout!r}."
+        )
+    expected = "(N, 2, L)" if iq_layout == "NCL" else "(N, L, 2)"
+    if iq.ndim != 3:
+        raise DataValidationError(
+            f"IQ array must have shape {expected} for iq_layout={iq_layout}, "
+            f"received {iq.shape}."
         )
     if np.iscomplexobj(iq):
         raise DataValidationError(
             "Input must use separate real-valued I/Q channels; complex IQ is unsupported."
         )
+    channel_axis = 1 if iq_layout == "NCL" else 2
+    if iq.shape[channel_axis] != 2:
+        raise DataValidationError(
+            f"IQ array must have shape {expected} for iq_layout={iq_layout}, "
+            f"received {iq.shape}."
+        )
+    if iq_layout == "NLC":
+        iq = np.transpose(iq, (0, 2, 1))
     if metadata.ndim != 2:
         raise DataValidationError(
             f"metadata array must be 2-dimensional, received {metadata.shape}."
