@@ -3,4 +3,6 @@ __pycache__/
 .pytest_cache/
 outputs/
 protocols/
+reports/
+.hydra/
 *.egg-info/
