@@ -1,0 +1,4 @@
+name: finetune
+families: [baseline]
+factory:
+  _target_: amr_cil.methods.finetune.FineTune

@@ -1,0 +1,13 @@
+epochs_per_task: 50
+batch_size: 128
+num_workers: 4
+optimizer:
+  name: adam
+  lr: 0.001
+  weight_decay: 0.0001
+scheduler:
+  name: cosine
+early_stopping:
+  enabled: true
+  monitor: val_seen_accuracy
+  patience: 10

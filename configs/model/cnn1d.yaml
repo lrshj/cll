@@ -1,0 +1,6 @@
+name: cnn1d
+in_channels: 2
+channels: [64, 128, 256]
+kernel_size: 7
+feature_dim: 256
+dropout: 0.1

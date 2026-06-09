@@ -1,0 +1,16 @@
+name: radioml2016
+train_x: data/train_x.npy
+train_y: data/train_y.npy
+test_x: data/test_x.npy
+test_y: data/test_y.npy
+label_column: 0
+snr_column: 1
+val_ratio: 0.1
+split_seed: 42
+label_mapping:
+  BPSK: 0
+  QPSK: 1
+  8PSK: 2
+  PAM4: 3
+  QAM16: 4
+  QAM64: 5

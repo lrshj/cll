@@ -1,0 +1,9 @@
+name: class_incremental
+tasks:
+  - name: task_1
+    classes: [BPSK, QPSK]
+  - name: task_2
+    classes: [8PSK, PAM4]
+  - name: task_3
+    classes: [QAM16, QAM64]
+train_access: current_task_only

@@ -1,0 +1,13 @@
+defaults:
+  - dataset: radioml2016
+  - scenario: class_incremental
+  - model: cnn1d
+  - head: fixed
+  - method: finetune
+  - training: default
+  - _self_
+
+seed: 42
+device: auto
+output_root: outputs
+protocol_root: protocols
