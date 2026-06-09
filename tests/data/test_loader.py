@@ -5,7 +5,11 @@ import pytest
 import torch
 
 from amr_cil.data.dataset import SignalDataset, collate_signal_batch
-from amr_cil.data.loader import load_signal_arrays, validate_label_mapping
+from amr_cil.data.loader import (
+    load_dataset_splits,
+    load_signal_arrays,
+    validate_label_mapping,
+)
 from amr_cil.data.types import SignalBatch
 
 
@@ -50,6 +54,35 @@ def test_load_signal_arrays_converts_nlc_to_internal_ncl_layout(tmp_path):
 
     assert arrays.iq.shape == (3, 2, 8)
     np.testing.assert_array_equal(arrays.iq, np.transpose(iq, (0, 2, 1)))
+
+
+def test_load_dataset_splits_assigns_unique_ids_across_splits(tmp_path):
+    train_x_path = tmp_path / "train_x.npy"
+    train_y_path = tmp_path / "train_y.npy"
+    test_x_path = tmp_path / "test_x.npy"
+    test_y_path = tmp_path / "test_y.npy"
+    np.save(train_x_path, np.zeros((3, 8, 2), dtype=np.float32))
+    np.save(train_y_path, np.array([[-2, 0], [0, 1], [2, 0]]))
+    np.save(test_x_path, np.zeros((2, 8, 2), dtype=np.float32))
+    np.save(test_y_path, np.array([[4, 1], [6, 0]]))
+
+    train, test = load_dataset_splits(
+        train_x_path,
+        train_y_path,
+        test_x_path,
+        test_y_path,
+        label_column=1,
+        snr_column=0,
+        iq_layout="NLC",
+    )
+
+    assert train.iq.shape == (3, 2, 8)
+    assert test.iq.shape == (2, 2, 8)
+    np.testing.assert_array_equal(train.targets, [0, 1, 0])
+    np.testing.assert_array_equal(test.targets, [1, 0])
+    np.testing.assert_array_equal(train.sample_ids, [0, 1, 2])
+    np.testing.assert_array_equal(test.sample_ids, [3, 4])
+    assert set(train.sample_ids).isdisjoint(test.sample_ids)
 
 
 @pytest.mark.parametrize("invalid_layout", ["", "ncl", "NHWC", None])

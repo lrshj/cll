@@ -9,6 +9,36 @@ from amr_cil.data.types import SignalArrays
 from amr_cil.utils.errors import DataValidationError
 
 
+def load_dataset_splits(
+    train_x_path: str | PathLike[str],
+    train_y_path: str | PathLike[str],
+    test_x_path: str | PathLike[str],
+    test_y_path: str | PathLike[str],
+    label_column: int = 0,
+    snr_column: int = 1,
+    iq_layout: str = "NCL",
+) -> tuple[SignalArrays, SignalArrays]:
+    """Load train and test splits with globally unique sample IDs."""
+
+    train_arrays = load_signal_arrays(
+        train_x_path,
+        train_y_path,
+        label_column=label_column,
+        snr_column=snr_column,
+        sample_id_offset=0,
+        iq_layout=iq_layout,
+    )
+    test_arrays = load_signal_arrays(
+        test_x_path,
+        test_y_path,
+        label_column=label_column,
+        snr_column=snr_column,
+        sample_id_offset=len(train_arrays),
+        iq_layout=iq_layout,
+    )
+    return train_arrays, test_arrays
+
+
 def load_signal_arrays(
     iq_path: str | PathLike[str],
     metadata_path: str | PathLike[str],
