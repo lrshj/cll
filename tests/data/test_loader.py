@@ -1,0 +1,131 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from amr_cil.data.dataset import SignalDataset, collate_signal_batch
+from amr_cil.data.loader import load_signal_arrays, validate_label_mapping
+from amr_cil.data.types import SignalBatch
+
+
+def save_arrays(
+    directory: Path,
+    iq: np.ndarray,
+    metadata: np.ndarray,
+) -> tuple[Path, Path]:
+    iq_path = directory / "x.npy"
+    metadata_path = directory / "y.npy"
+    np.save(iq_path, iq)
+    np.save(metadata_path, metadata)
+    return iq_path, metadata_path
+
+
+def test_load_signal_arrays_returns_structured_arrays_with_normalized_dtypes(tmp_path):
+    iq = np.arange(4 * 2 * 8, dtype=np.float64).reshape(4, 2, 8)
+    metadata = np.array([[0, -10], [1, -8], [0, 0], [1, 2]], dtype=np.int32)
+    iq_path, metadata_path = save_arrays(tmp_path, iq, metadata)
+
+    arrays = load_signal_arrays(iq_path, metadata_path, 0, 1)
+
+    assert arrays.iq.shape == (4, 2, 8)
+    assert arrays.iq.dtype == np.float32
+    assert arrays.targets.dtype == np.int64
+    assert arrays.snrs.dtype == np.float32
+    assert arrays.sample_ids.dtype == np.int64
+    np.testing.assert_array_equal(arrays.targets, [0, 1, 0, 1])
+    np.testing.assert_array_equal(arrays.snrs, [-10, -8, 0, 2])
+    np.testing.assert_array_equal(arrays.sample_ids, np.arange(4))
+
+
+@pytest.mark.parametrize(
+    ("iq", "metadata", "match"),
+    [
+        (np.zeros((4, 8)), np.zeros((4, 2)), r"IQ.*\(N, 2, L\)"),
+        (np.zeros((4, 3, 8)), np.zeros((4, 2)), r"IQ.*\(N, 2, L\)"),
+        (np.zeros((4, 2, 8)), np.zeros((3, 2)), "same number of samples"),
+        (np.zeros((4, 2, 8)), np.zeros(4), "metadata.*2-dimensional"),
+    ],
+)
+def test_load_signal_arrays_rejects_invalid_shapes(tmp_path, iq, metadata, match):
+    iq_path, metadata_path = save_arrays(tmp_path, iq, metadata)
+
+    with pytest.raises(ValueError, match=match):
+        load_signal_arrays(iq_path, metadata_path, label_column=0, snr_column=1)
+
+
+@pytest.mark.parametrize(("label_column", "snr_column"), [(-1, 1), (0, 2)])
+def test_load_signal_arrays_rejects_invalid_metadata_columns(
+    tmp_path,
+    label_column,
+    snr_column,
+):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((4, 2, 8)),
+        np.zeros((4, 2)),
+    )
+
+    with pytest.raises(ValueError, match="column"):
+        load_signal_arrays(
+            iq_path,
+            metadata_path,
+            label_column=label_column,
+            snr_column=snr_column,
+        )
+
+
+def test_validate_label_mapping_accepts_exact_unique_mapping():
+    validate_label_mapping({"BPSK": 0, "QPSK": 1}, {0, 1})
+
+
+def test_validate_label_mapping_rejects_duplicate_numeric_labels():
+    with pytest.raises(ValueError, match="unique"):
+        validate_label_mapping({"BPSK": 0, "QPSK": 0}, np.array([0]))
+
+
+@pytest.mark.parametrize("invalid_label", ["0", 0.5, True])
+def test_validate_label_mapping_requires_integer_numeric_labels(invalid_label):
+    with pytest.raises(ValueError, match="integer"):
+        validate_label_mapping({"BPSK": invalid_label}, np.array([0]))
+
+
+@pytest.mark.parametrize(
+    ("mapping", "observed", "match"),
+    [
+        ({"BPSK": 0}, np.array([0, 1]), "missing"),
+        ({"BPSK": 0, "QPSK": 1}, np.array([0]), "unobserved"),
+    ],
+)
+def test_validate_label_mapping_requires_exact_observed_labels(mapping, observed, match):
+    with pytest.raises(ValueError, match=match):
+        validate_label_mapping(mapping, observed)
+
+
+def test_signal_dataset_returns_tensor_dictionary_and_collates_batches(tmp_path):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.arange(3 * 2 * 4, dtype=np.float32).reshape(3, 2, 4),
+        np.array([[0, -2], [1, 0], [0, 2]]),
+    )
+    dataset = SignalDataset(
+        load_signal_arrays(iq_path, metadata_path),
+        indices=[2, 0],
+    )
+
+    sample = dataset[1]
+    assert len(dataset) == 2
+    assert set(sample) == {"iq", "targets", "snrs", "sample_ids"}
+    assert sample["iq"].dtype == torch.float32
+    assert sample["targets"].dtype == torch.int64
+    assert sample["snrs"].dtype == torch.float32
+    assert sample["sample_ids"].dtype == torch.int64
+    assert sample["sample_ids"].item() == 0
+
+    batch = collate_signal_batch([dataset[0], dataset[1]])
+
+    assert isinstance(batch, SignalBatch)
+    assert batch.iq.shape == (2, 2, 4)
+    assert batch.targets.tolist() == [0, 0]
+    assert batch.snrs.tolist() == [2.0, -2.0]
+    assert batch.sample_ids.tolist() == [2, 0]
