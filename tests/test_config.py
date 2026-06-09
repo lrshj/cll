@@ -1,5 +1,9 @@
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 
 from hydra import compose, initialize_config_dir
 
@@ -56,6 +60,10 @@ def test_pytest_is_a_development_dependency():
 
     assert "pytest" not in pyproject["project"]["dependencies"]
     assert "pytest" in pyproject["project"]["optional-dependencies"]["dev"]
+    assert (
+        "tomli; python_version < '3.11'"
+        in pyproject["project"]["optional-dependencies"]["dev"]
+    )
 
 
 def test_gitignore_excludes_generated_files():
