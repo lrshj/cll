@@ -1,0 +1,6 @@
+name: lwf
+families: [distillation]
+factory:
+  _target_: amr_cil.methods.lwf.LwF
+  alpha: 1.0
+  temperature: 2.0

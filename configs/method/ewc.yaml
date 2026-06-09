@@ -1,0 +1,5 @@
+name: ewc
+families: [regularization]
+factory:
+  _target_: amr_cil.methods.ewc.EWC
+  lambda_ewc: 100.0
