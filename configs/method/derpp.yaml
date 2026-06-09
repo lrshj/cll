@@ -1,0 +1,9 @@
+name: derpp
+families: [replay, distillation]
+factory:
+  _target_: amr_cil.methods.derpp.DERPP
+  capacity: 2000
+  replay_batch_size: 128
+  alpha: 0.5
+  beta: 1.0
+  seed: ${seed}
