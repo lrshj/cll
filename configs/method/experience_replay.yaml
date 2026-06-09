@@ -1,0 +1,8 @@
+name: experience_replay
+families: [replay]
+factory:
+  _target_: amr_cil.methods.experience_replay.ExperienceReplay
+  capacity: 2000
+  replay_batch_size: 128
+  replay_weight: 1.0
+  seed: ${seed}
