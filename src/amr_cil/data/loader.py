@@ -14,6 +14,7 @@ def load_signal_arrays(
     metadata_path: str | PathLike[str],
     label_column: int = 0,
     snr_column: int = 1,
+    sample_id_offset: int = 0,
 ) -> SignalArrays:
     """Load and validate I/Q samples with their label and SNR metadata."""
 
@@ -23,6 +24,10 @@ def load_signal_arrays(
     if iq.ndim != 3 or iq.shape[1] != 2:
         raise DataValidationError(
             f"IQ array must have shape (N, 2, L), received {iq.shape}."
+        )
+    if np.iscomplexobj(iq):
+        raise DataValidationError(
+            "Input must use separate real-valued I/Q channels; complex IQ is unsupported."
         )
     if metadata.ndim != 2:
         raise DataValidationError(
@@ -40,12 +45,19 @@ def load_signal_arrays(
     _validate_targets(targets)
     if not np.all(np.equal(targets, np.floor(targets))):
         raise DataValidationError("Label column must contain integer-valued labels.")
+    snrs = metadata[:, snr_column]
+    _validate_snrs(snrs)
+    normalized_offset = _validate_sample_id_offset(sample_id_offset, len(iq))
 
     return SignalArrays(
         iq=np.asarray(iq, dtype=np.float32),
         targets=np.asarray(targets, dtype=np.int64),
-        snrs=np.asarray(metadata[:, snr_column], dtype=np.float32),
-        sample_ids=np.arange(len(iq), dtype=np.int64),
+        snrs=np.asarray(snrs, dtype=np.float32),
+        sample_ids=np.arange(
+            normalized_offset,
+            normalized_offset + len(iq),
+            dtype=np.int64,
+        ),
     )
 
 
@@ -115,3 +127,27 @@ def _validate_targets(targets: np.ndarray) -> None:
         raise DataValidationError(
             "Label column values must be finite and within the int64 range."
         )
+
+
+def _validate_snrs(snrs: np.ndarray) -> None:
+    if not np.issubdtype(snrs.dtype, np.number) or np.iscomplexobj(snrs):
+        raise DataValidationError("SNR values must be numeric.")
+
+    float32_max = np.finfo(np.float32).max
+    if not np.all(np.isfinite(snrs)) or not np.all(np.abs(snrs) <= float32_max):
+        raise DataValidationError(
+            "SNR values must be finite and within the float32 range."
+        )
+
+
+def _validate_sample_id_offset(sample_id_offset: int, num_samples: int) -> int:
+    if not isinstance(sample_id_offset, Integral) or isinstance(sample_id_offset, bool):
+        raise DataValidationError("sample_id_offset must be a non-negative integer.")
+
+    int64_max = np.iinfo(np.int64).max
+    max_offset = int64_max - max(num_samples - 1, 0)
+    if sample_id_offset < 0 or sample_id_offset > max_offset:
+        raise DataValidationError(
+            "sample_id_offset must generate sample IDs within the int64 range."
+        )
+    return int(sample_id_offset)

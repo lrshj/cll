@@ -38,6 +38,44 @@ def test_load_signal_arrays_returns_structured_arrays_with_normalized_dtypes(tmp
     np.testing.assert_array_equal(arrays.sample_ids, np.arange(4))
 
 
+def test_load_signal_arrays_applies_sample_id_offset(tmp_path):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((3, 2, 8)),
+        np.array([[0, -2], [1, 0], [0, 2]]),
+    )
+
+    arrays = load_signal_arrays(iq_path, metadata_path, sample_id_offset=10)
+
+    np.testing.assert_array_equal(arrays.sample_ids, [10, 11, 12])
+
+
+@pytest.mark.parametrize("invalid_offset", [1.5, True, -1, np.iinfo(np.int64).max])
+def test_load_signal_arrays_rejects_invalid_or_overflowing_sample_id_offset(
+    tmp_path,
+    invalid_offset,
+):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((2, 2, 8)),
+        np.array([[0, -2], [1, 0]]),
+    )
+
+    with pytest.raises(ValueError, match="sample_id_offset"):
+        load_signal_arrays(iq_path, metadata_path, sample_id_offset=invalid_offset)
+
+
+def test_load_signal_arrays_rejects_complex_iq(tmp_path):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.ones((2, 2, 8), dtype=np.complex64) * (1 + 2j),
+        np.array([[0, -2], [1, 0]]),
+    )
+
+    with pytest.raises(ValueError, match="complex IQ"):
+        load_signal_arrays(iq_path, metadata_path)
+
+
 @pytest.mark.parametrize(
     ("iq", "metadata", "match"),
     [
@@ -87,6 +125,30 @@ def test_load_signal_arrays_rejects_non_finite_or_out_of_int64_range_labels(
     )
 
     with pytest.raises(ValueError, match="finite.*int64 range"):
+        load_signal_arrays(iq_path, metadata_path)
+
+
+@pytest.mark.parametrize(
+    "invalid_snr",
+    [
+        np.nan,
+        np.inf,
+        -np.inf,
+        float(np.finfo(np.float32).max) * 2,
+        -float(np.finfo(np.float32).max) * 2,
+    ],
+)
+def test_load_signal_arrays_rejects_non_finite_or_out_of_float32_range_snrs(
+    tmp_path,
+    invalid_snr,
+):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((1, 2, 8)),
+        np.array([[0, invalid_snr]], dtype=np.float64),
+    )
+
+    with pytest.raises(ValueError, match="SNR.*finite.*float32 range"):
         load_signal_arrays(iq_path, metadata_path)
 
 
