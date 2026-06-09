@@ -73,6 +73,33 @@ def test_protocol_rejects_invalid_indices(field, value, match):
         protocol.validate()
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "match"),
+    [
+        ("train_indices", (0, 1), "train.*complete"),
+        ("test_indices", (0,), "test.*complete"),
+    ],
+)
+def test_protocol_rejects_missing_dataset_indices(field, value, match):
+    values = {
+        "train_indices": (0, 1, 2),
+        "val_indices": (3, 4),
+        "test_indices": (0, 1),
+    }
+    values[field] = value
+    protocol = DataProtocol(
+        **values,
+        train_dataset_size=5,
+        test_dataset_size=2,
+        class_mapping={"BPSK": 0, "QPSK": 1},
+        tasks=(("BPSK",), ("QPSK",)),
+        dataset_fingerprint="abc",
+    )
+
+    with pytest.raises(ValueError, match=match):
+        protocol.validate()
+
+
 def test_save_protocol_always_rejects_out_of_range_indices(tmp_path):
     protocol = DataProtocol(
         train_indices=(0, 5),

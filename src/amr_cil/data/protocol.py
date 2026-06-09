@@ -44,14 +44,24 @@ class DataProtocol:
                 self.train_dataset_size,
             )
         )
-        _validate_indices(
-            "test_indices",
-            self.test_indices,
-            self.test_dataset_size,
+        test_indices = set(
+            _validate_indices(
+                "test_indices",
+                self.test_indices,
+                self.test_dataset_size,
+            )
         )
         if train_indices & val_indices:
             raise DataValidationError(
                 "train_indices and val_indices must not overlap."
+            )
+        if train_indices | val_indices != set(range(self.train_dataset_size)):
+            raise DataValidationError(
+                "train_indices and val_indices must completely cover the train dataset."
+            )
+        if test_indices != set(range(self.test_dataset_size)):
+            raise DataValidationError(
+                "test_indices must completely cover the test dataset."
             )
 
         _validate_mapping_and_tasks(self.class_mapping, self.tasks)
