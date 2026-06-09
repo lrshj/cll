@@ -87,6 +87,14 @@ def test_all_baseline_method_configs_compose(method_name, target):
     assert cfg.method.factory._target_ == target
 
 
+def test_er_and_derpp_configs_use_same_replay_budget():
+    er = compose_config("method=experience_replay")
+    derpp = compose_config("method=derpp")
+
+    assert er.method.factory.capacity == derpp.method.factory.capacity
+    assert er.method.factory.replay_batch_size == derpp.method.factory.replay_batch_size
+
+
 def test_pytest_is_a_development_dependency():
     with (ROOT_DIR / "pyproject.toml").open("rb") as pyproject_file:
         pyproject = tomllib.load(pyproject_file)
