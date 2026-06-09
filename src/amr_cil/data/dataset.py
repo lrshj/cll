@@ -34,6 +34,11 @@ class SignalDataset(Dataset[dict[str, torch.Tensor]]):
             ),
         }
 
+    def targets(self) -> tuple[int, ...]:
+        """Return global class labels for protocol and test assertions."""
+
+        return tuple(int(self.arrays.targets[index]) for index in self.indices)
+
 
 def collate_signal_batch(
     samples: Sequence[dict[str, torch.Tensor]],
