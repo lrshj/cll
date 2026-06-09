@@ -67,8 +67,8 @@ def _validate_inputs(
         or not 0 < float(val_ratio) < 1
     ):
         raise DataValidationError("val_ratio must be a number strictly between 0 and 1.")
-    if not isinstance(seed, Integral) or isinstance(seed, bool):
-        raise DataValidationError("seed must be an integer.")
+    if not isinstance(seed, Integral) or isinstance(seed, bool) or seed < 0:
+        raise DataValidationError("seed must be a non-negative integer.")
 
     for name, values in (("targets", targets), ("snrs", snrs)):
         if not np.issubdtype(values.dtype, np.number) or np.iscomplexobj(values):

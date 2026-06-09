@@ -14,7 +14,9 @@ def make_protocol(fingerprint: str = "abc") -> DataProtocol:
     return DataProtocol(
         train_indices=(0, 1, 2),
         val_indices=(3, 4),
-        test_indices=(5, 6),
+        test_indices=(0, 1),
+        train_dataset_size=5,
+        test_dataset_size=2,
         class_mapping={"BPSK": 0, "QPSK": 1},
         tasks=(("BPSK",), ("QPSK",)),
         dataset_fingerprint=fingerprint,
@@ -26,7 +28,7 @@ def test_protocol_save_load_round_trip(tmp_path):
     protocol = make_protocol()
 
     save_protocol(protocol, path)
-    loaded = load_protocol(path, expected_fingerprint="abc", dataset_size=7)
+    loaded = load_protocol(path, expected_fingerprint="abc")
 
     assert loaded == protocol
     assert path.exists()
@@ -46,7 +48,8 @@ def test_load_protocol_rejects_fingerprint_mismatch(tmp_path):
     [
         ("train_indices", (0, 0), "duplicate"),
         ("val_indices", (3, -1), "non-negative"),
-        ("test_indices", (5, 7), "out of range"),
+        ("train_indices", (0, 5), "out of range"),
+        ("test_indices", (0, 2), "out of range"),
         ("val_indices", (2, 3), "overlap"),
     ],
 )
@@ -54,25 +57,97 @@ def test_protocol_rejects_invalid_indices(field, value, match):
     values = {
         "train_indices": (0, 1, 2),
         "val_indices": (3, 4),
-        "test_indices": (5, 6),
+        "test_indices": (0, 1),
     }
     values[field] = value
     protocol = DataProtocol(
         **values,
+        train_dataset_size=5,
+        test_dataset_size=2,
         class_mapping={"BPSK": 0, "QPSK": 1},
         tasks=(("BPSK",), ("QPSK",)),
         dataset_fingerprint="abc",
     )
 
     with pytest.raises(ValueError, match=match):
-        protocol.validate(dataset_size=7)
+        protocol.validate()
+
+
+def test_save_protocol_always_rejects_out_of_range_indices(tmp_path):
+    protocol = DataProtocol(
+        train_indices=(0, 5),
+        val_indices=(1,),
+        test_indices=(0,),
+        train_dataset_size=5,
+        test_dataset_size=1,
+        class_mapping={"BPSK": 0},
+        tasks=(("BPSK",),),
+        dataset_fingerprint="abc",
+    )
+
+    with pytest.raises(ValueError, match="out of range"):
+        save_protocol(protocol, tmp_path / "protocol.json")
+
+
+def test_load_protocol_always_rejects_out_of_range_indices(tmp_path):
+    path = tmp_path / "protocol.json"
+    path.write_text(
+        """
+{
+  "train_indices": [0, 5],
+  "val_indices": [1],
+  "test_indices": [0],
+  "train_dataset_size": 5,
+  "test_dataset_size": 1,
+  "class_mapping": {"BPSK": 0},
+  "tasks": [["BPSK"]],
+  "dataset_fingerprint": "abc"
+}
+""".strip(),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="out of range"):
+        load_protocol(path)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("train_dataset_size", -1),
+        ("train_dataset_size", True),
+        ("test_dataset_size", -1),
+        ("test_dataset_size", 1.5),
+    ],
+)
+def test_protocol_rejects_invalid_dataset_sizes(field, value):
+    values = {
+        "train_dataset_size": 5,
+        "test_dataset_size": 2,
+    }
+    values[field] = value
+
+    protocol = DataProtocol(
+        train_indices=(0,),
+        val_indices=(1,),
+        test_indices=(0,),
+        **values,
+        class_mapping={"BPSK": 0},
+        tasks=(("BPSK",),),
+        dataset_fingerprint="abc",
+    )
+
+    with pytest.raises(ValueError, match=field):
+        protocol.validate()
 
 
 def test_protocol_rejects_invalid_mapping_or_tasks():
     duplicate_mapping = DataProtocol(
         train_indices=(0,),
         val_indices=(1,),
-        test_indices=(2,),
+        test_indices=(0,),
+        train_dataset_size=2,
+        test_dataset_size=1,
         class_mapping={"BPSK": 0, "QPSK": 0},
         tasks=(("BPSK",), ("QPSK",)),
         dataset_fingerprint="abc",
@@ -80,7 +155,9 @@ def test_protocol_rejects_invalid_mapping_or_tasks():
     duplicate_task_class = DataProtocol(
         train_indices=(0,),
         val_indices=(1,),
-        test_indices=(2,),
+        test_indices=(0,),
+        train_dataset_size=2,
+        test_dataset_size=1,
         class_mapping={"BPSK": 0, "QPSK": 1},
         tasks=(("BPSK",), ("BPSK",)),
         dataset_fingerprint="abc",
@@ -96,7 +173,9 @@ def test_protocol_allows_tasks_to_select_a_subset_of_dataset_classes():
     protocol = DataProtocol(
         train_indices=(0,),
         val_indices=(1,),
-        test_indices=(2,),
+        test_indices=(0,),
+        train_dataset_size=2,
+        test_dataset_size=1,
         class_mapping={"BPSK": 0, "QPSK": 1, "WBFM": 2},
         tasks=(("BPSK",), ("QPSK",)),
         dataset_fingerprint="abc",
@@ -109,7 +188,9 @@ def test_protocol_rejects_task_class_missing_from_mapping():
     protocol = DataProtocol(
         train_indices=(0,),
         val_indices=(1,),
-        test_indices=(2,),
+        test_indices=(0,),
+        train_dataset_size=2,
+        test_dataset_size=1,
         class_mapping={"BPSK": 0},
         tasks=(("BPSK",), ("QPSK",)),
         dataset_fingerprint="abc",

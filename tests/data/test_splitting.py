@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from amr_cil.data.splitting import stratified_train_val_split
+from amr_cil.utils.errors import DataValidationError
 
 
 def test_stratified_split_is_deterministic_disjoint_and_complete():
@@ -38,6 +39,16 @@ def test_stratified_split_changes_with_seed():
     _, val_b = stratified_train_val_split(targets, snrs, 0.2, seed=2)
 
     assert not np.array_equal(val_a, val_b)
+
+
+def test_stratified_split_rejects_negative_seed_with_data_validation_error():
+    with pytest.raises(DataValidationError, match="seed"):
+        stratified_train_val_split(
+            np.array([0, 0]),
+            np.array([0, 0]),
+            val_ratio=0.5,
+            seed=-1,
+        )
 
 
 @pytest.mark.parametrize("val_ratio", [0, 1, -0.1, 1.1, True, "0.1"])

@@ -18,33 +18,41 @@ class DataProtocol:
     train_indices: tuple[int, ...]
     val_indices: tuple[int, ...]
     test_indices: tuple[int, ...]
+    train_dataset_size: int
+    test_dataset_size: int
     class_mapping: dict[str, int]
     tasks: tuple[tuple[str, ...], ...]
     dataset_fingerprint: str
 
-    def validate(self, dataset_size: int | None = None) -> None:
+    def validate(self) -> None:
         """Validate split isolation, index ranges, mapping, and tasks."""
 
-        if dataset_size is not None and (
-            not isinstance(dataset_size, Integral)
-            or isinstance(dataset_size, bool)
-            or dataset_size < 0
-        ):
-            raise DataValidationError("dataset_size must be a non-negative integer.")
+        _validate_dataset_size("train_dataset_size", self.train_dataset_size)
+        _validate_dataset_size("test_dataset_size", self.test_dataset_size)
 
-        split_sets: dict[str, set[int]] = {}
-        for name in ("train_indices", "val_indices", "test_indices"):
-            indices = getattr(self, name)
-            normalized = _validate_indices(name, indices, dataset_size)
-            split_sets[name] = set(normalized)
-
-        split_names = tuple(split_sets)
-        for position, left_name in enumerate(split_names):
-            for right_name in split_names[position + 1 :]:
-                if split_sets[left_name] & split_sets[right_name]:
-                    raise DataValidationError(
-                        f"{left_name} and {right_name} must not overlap."
-                    )
+        train_indices = set(
+            _validate_indices(
+                "train_indices",
+                self.train_indices,
+                self.train_dataset_size,
+            )
+        )
+        val_indices = set(
+            _validate_indices(
+                "val_indices",
+                self.val_indices,
+                self.train_dataset_size,
+            )
+        )
+        _validate_indices(
+            "test_indices",
+            self.test_indices,
+            self.test_dataset_size,
+        )
+        if train_indices & val_indices:
+            raise DataValidationError(
+                "train_indices and val_indices must not overlap."
+            )
 
         _validate_mapping_and_tasks(self.class_mapping, self.tasks)
         if not isinstance(self.dataset_fingerprint, str) or not self.dataset_fingerprint:
@@ -82,7 +90,6 @@ def save_protocol(protocol: DataProtocol, path: str | PathLike[str]) -> None:
 def load_protocol(
     path: str | PathLike[str],
     expected_fingerprint: str | None = None,
-    dataset_size: int | None = None,
 ) -> DataProtocol:
     """Load and validate a saved protocol."""
 
@@ -93,11 +100,13 @@ def load_protocol(
         train_indices=tuple(payload["train_indices"]),
         val_indices=tuple(payload["val_indices"]),
         test_indices=tuple(payload["test_indices"]),
+        train_dataset_size=payload["train_dataset_size"],
+        test_dataset_size=payload["test_dataset_size"],
         class_mapping=dict(payload["class_mapping"]),
         tasks=tuple(tuple(task) for task in payload["tasks"]),
         dataset_fingerprint=payload["dataset_fingerprint"],
     )
-    protocol.validate(dataset_size=dataset_size)
+    protocol.validate()
     if (
         expected_fingerprint is not None
         and protocol.dataset_fingerprint != expected_fingerprint
@@ -126,7 +135,7 @@ def fingerprint_files(files: Mapping[str, str | PathLike[str]]) -> str:
 def _validate_indices(
     name: str,
     indices: Sequence[int],
-    dataset_size: int | None,
+    dataset_size: int,
 ) -> tuple[int, ...]:
     normalized: list[int] = []
     for index in indices:
@@ -135,7 +144,7 @@ def _validate_indices(
         value = int(index)
         if value < 0:
             raise DataValidationError(f"{name} must contain non-negative indices.")
-        if dataset_size is not None and value >= dataset_size:
+        if value >= dataset_size:
             raise DataValidationError(
                 f"{name} contains index {value} out of range for size {dataset_size}."
             )
@@ -143,6 +152,11 @@ def _validate_indices(
     if len(normalized) != len(set(normalized)):
         raise DataValidationError(f"{name} must not contain duplicate indices.")
     return tuple(normalized)
+
+
+def _validate_dataset_size(name: str, value: int) -> None:
+    if not isinstance(value, Integral) or isinstance(value, bool) or value < 0:
+        raise DataValidationError(f"{name} must be a non-negative integer.")
 
 
 def _validate_mapping_and_tasks(
