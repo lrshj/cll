@@ -75,6 +75,21 @@ def test_load_signal_arrays_rejects_invalid_metadata_columns(
         )
 
 
+@pytest.mark.parametrize("invalid_label", [np.nan, np.inf, -np.inf, 1e20, -1e20])
+def test_load_signal_arrays_rejects_non_finite_or_out_of_int64_range_labels(
+    tmp_path,
+    invalid_label,
+):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((1, 2, 8)),
+        np.array([[invalid_label, 0]], dtype=np.float64),
+    )
+
+    with pytest.raises(ValueError, match="finite.*int64 range"):
+        load_signal_arrays(iq_path, metadata_path)
+
+
 def test_validate_label_mapping_accepts_exact_unique_mapping():
     validate_label_mapping({"BPSK": 0, "QPSK": 1}, {0, 1})
 
@@ -129,3 +144,29 @@ def test_signal_dataset_returns_tensor_dictionary_and_collates_batches(tmp_path)
     assert batch.targets.tolist() == [0, 0]
     assert batch.snrs.tolist() == [2.0, -2.0]
     assert batch.sample_ids.tolist() == [2, 0]
+
+
+@pytest.mark.parametrize("invalid_index", [1.5, True, -1, 3])
+def test_signal_dataset_rejects_invalid_indices(tmp_path, invalid_index):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((3, 2, 4), dtype=np.float32),
+        np.array([[0, -2], [1, 0], [0, 2]]),
+    )
+    arrays = load_signal_arrays(iq_path, metadata_path)
+
+    with pytest.raises(ValueError, match="indices"):
+        SignalDataset(arrays, indices=[invalid_index])
+
+
+def test_signal_dataset_accepts_numpy_integer_indices(tmp_path):
+    iq_path, metadata_path = save_arrays(
+        tmp_path,
+        np.zeros((3, 2, 4), dtype=np.float32),
+        np.array([[0, -2], [1, 0], [0, 2]]),
+    )
+    arrays = load_signal_arrays(iq_path, metadata_path)
+
+    dataset = SignalDataset(arrays, indices=[np.int64(2)])
+
+    assert dataset.indices == (2,)

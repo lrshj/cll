@@ -37,9 +37,8 @@ def load_signal_arrays(
     _validate_column(snr_column, metadata.shape[1], "SNR")
 
     targets = metadata[:, label_column]
-    if not np.issubdtype(targets.dtype, np.number) or not np.all(
-        np.equal(targets, np.floor(targets))
-    ):
+    _validate_targets(targets)
+    if not np.all(np.equal(targets, np.floor(targets))):
         raise DataValidationError("Label column must contain integer-valued labels.")
 
     return SignalArrays(
@@ -88,4 +87,31 @@ def _validate_column(column: int, num_columns: int, name: str) -> None:
         raise DataValidationError(
             f"{name} column index {column!r} is outside metadata with "
             f"{num_columns} columns."
+        )
+
+
+def _validate_targets(targets: np.ndarray) -> None:
+    if not np.issubdtype(targets.dtype, np.number) or np.iscomplexobj(targets):
+        raise DataValidationError("Label column must contain numeric labels.")
+
+    int64_info = np.iinfo(np.int64)
+    if not np.all(np.isfinite(targets)):
+        raise DataValidationError(
+            "Label column values must be finite and within the int64 range."
+        )
+
+    if np.issubdtype(targets.dtype, np.floating):
+        in_range = np.all(
+            (targets >= float(int64_info.min))
+            & (targets < float(2**63))
+        )
+    else:
+        in_range = all(
+            int64_info.min <= int(target) <= int64_info.max
+            for target in targets
+        )
+
+    if not in_range:
+        raise DataValidationError(
+            "Label column values must be finite and within the int64 range."
         )

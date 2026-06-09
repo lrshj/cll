@@ -1,9 +1,11 @@
 from collections.abc import Sequence
+from numbers import Integral
 
 import torch
 from torch.utils.data import Dataset
 
 from amr_cil.data.types import SignalArrays, SignalBatch
+from amr_cil.utils.errors import DataValidationError
 
 
 class SignalDataset(Dataset[dict[str, torch.Tensor]]):
@@ -15,11 +17,7 @@ class SignalDataset(Dataset[dict[str, torch.Tensor]]):
         indices: Sequence[int] | None = None,
     ) -> None:
         self.arrays = arrays
-        self.indices = (
-            tuple(range(len(arrays)))
-            if indices is None
-            else tuple(int(index) for index in indices)
-        )
+        self.indices = _validate_indices(arrays, indices)
 
     def __len__(self) -> int:
         return len(self.indices)
@@ -49,3 +47,26 @@ def collate_signal_batch(
         snrs=torch.stack([sample["snrs"] for sample in samples]),
         sample_ids=torch.stack([sample["sample_ids"] for sample in samples]),
     )
+
+
+def _validate_indices(
+    arrays: SignalArrays,
+    indices: Sequence[int] | None,
+) -> tuple[int, ...]:
+    if indices is None:
+        return tuple(range(len(arrays)))
+
+    validated: list[int] = []
+    for index in indices:
+        if not isinstance(index, Integral) or isinstance(index, bool):
+            raise DataValidationError(
+                "SignalDataset indices must be non-boolean integers."
+            )
+        normalized = int(index)
+        if not 0 <= normalized < len(arrays):
+            raise DataValidationError(
+                f"SignalDataset indices must be in [0, {len(arrays)}), "
+                f"received {normalized}."
+            )
+        validated.append(normalized)
+    return tuple(validated)
