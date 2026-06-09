@@ -1,0 +1,4 @@
+name: joint_training
+families: [upper_bound]
+factory:
+  _target_: amr_cil.methods.joint_training.JointTraining

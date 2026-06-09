@@ -6,6 +6,7 @@ except ModuleNotFoundError:
     import tomli as tomllib
 
 from hydra import compose, initialize_config_dir
+import pytest
 
 
 ROOT_DIR = Path(__file__).parents[1]
@@ -63,6 +64,27 @@ def test_dynamic_head_config_composes():
     assert cfg.head.name == "dynamic"
     assert cfg.scenario.name == "class_incremental"
     assert cfg.method.factory._target_ == "amr_cil.methods.finetune.FineTune"
+
+
+@pytest.mark.parametrize(
+    ("method_name", "target"),
+    [
+        ("finetune", "amr_cil.methods.finetune.FineTune"),
+        ("joint_training", "amr_cil.methods.joint_training.JointTraining"),
+        (
+            "experience_replay",
+            "amr_cil.methods.experience_replay.ExperienceReplay",
+        ),
+        ("derpp", "amr_cil.methods.derpp.DERPP"),
+        ("ewc", "amr_cil.methods.ewc.EWC"),
+        ("lwf", "amr_cil.methods.lwf.LwF"),
+    ],
+)
+def test_all_baseline_method_configs_compose(method_name, target):
+    cfg = compose_config(f"method={method_name}")
+
+    assert cfg.method.name == method_name
+    assert cfg.method.factory._target_ == target
 
 
 def test_pytest_is_a_development_dependency():
